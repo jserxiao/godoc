@@ -17,15 +17,40 @@ function extractTitle(name: string): string {
   return match ? match[1] : title
 }
 
-// 获取目录下的所有子文件夹
+// 从 .env 文件读取排序值
+function getOrderFromEnv(dir: string): number {
+  const envPath = path.join(dir, '.env')
+  if (fs.existsSync(envPath)) {
+    try {
+      const content = fs.readFileSync(envPath, 'utf-8')
+      const match = content.match(/ORDER\s*=\s*(\d+)/)
+      if (match) {
+        return parseInt(match[1], 10)
+      }
+    } catch (e) {
+      // 忽略读取错误
+    }
+  }
+  return 9999 // 默认排序值
+}
+
+// 获取目录下的所有子文件夹（按 .env 中的 ORDER 排序）
 function getSubFolders(dir: string): string[] {
   if (!fs.existsSync(dir)) return []
-  return fs.readdirSync(dir)
+  const folders = fs.readdirSync(dir)
     .filter(name => {
       const stat = fs.statSync(path.join(dir, name))
       return stat.isDirectory() && !name.startsWith('.')
     })
-    .sort()
+  
+  // 按 .env 中的 ORDER 排序
+  folders.sort((a, b) => {
+    const orderA = getOrderFromEnv(path.join(dir, a))
+    const orderB = getOrderFromEnv(path.join(dir, b))
+    return orderA - orderB
+  })
+  
+  return folders
 }
 
 // 获取目录下的所有 md 文件
@@ -55,7 +80,7 @@ function generateSidebarRecursive(
 ): SidebarItem[] {
   const items: SidebarItem[] = []
   
-  // 获取当前目录下的子文件夹
+  // 获取当前目录下的子文件夹（已按 ORDER 排序）
   const subFolders = getSubFolders(dir)
   
   // 获取当前目录下的 md 文件
@@ -78,7 +103,7 @@ function generateSidebarRecursive(
     })
   })
   
-  // 递归处理子文件夹
+  // 递归处理子文件夹（已按 ORDER 排序）
   subFolders.forEach(folder => {
     const folderPath = path.join(dir, folder)
     const title = extractTitle(folder)
@@ -104,7 +129,7 @@ function generateSidebar(techDir: string, techName: string): SidebarItem[] {
   return generateSidebarRecursive(techDir, `/md/${techName}`)
 }
 
-// 生成导航栏下拉项（从子文件夹读取）
+// 生成导航栏下拉项（从子文件夹读取，按 ORDER 排序）
 function generateNavItems(techDir: string, techName: string): { text: string; link: string }[] {
   const subFolders = getSubFolders(techDir)
   
@@ -131,7 +156,7 @@ function generateConfig() {
   techStacks.forEach(tech => {
     const techDir = path.join(mdDir, tech)
     
-    // 生成导航下拉项
+    // 生成导航下拉项（已按 ORDER 排序）
     nav.push({
       text: tech,
       items: [
@@ -140,7 +165,7 @@ function generateConfig() {
       ]
     })
     
-    // 生成侧边栏（递归生成所有层级）
+    // 生成侧边栏（递归生成所有层级，已按 ORDER 排序）
     sidebar[`/md/${tech}/`] = generateSidebar(techDir, tech)
   })
   
@@ -222,7 +247,7 @@ export default defineConfig({
   // Vite 配置
   vite: {
     server: {
-      port: 5174
+      port: 5175
     }
   },
   
