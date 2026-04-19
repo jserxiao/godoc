@@ -1,0 +1,27 @@
+{
+  "name": "@jserxiao/godoc",
+  "version": "1.0.0",
+  "description": "Go学习指南 - 全面系统的Go语言学习文档",
+  "type": "module",
+  "scripts": {
+    "docs:dev": "vitepress dev docs",
+    "docs:build": "vitepress build docs",
+    "docs:preview": "vitepress preview docs"
+  },
+  "keywords": [
+    "frontend",
+    "javascript",
+    "html",
+    "css",
+    "learning",
+    "documentation"
+  ],
+  "author": "",
+  "license": "ISC",
+  "devDependencies": {
+    "@types/node": "^25.6.0",
+    "markdown-it-mathjax3": "^4.3.2",
+    "typescript": "^6.0.2",
+    "vitepress": "^1.6.4"
+  }
+}
