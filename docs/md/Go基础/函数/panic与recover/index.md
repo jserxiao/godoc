@@ -1,6 +1,12 @@
 # panic与recover
 
 > Go语言异常处理机制
+>
+> **什么是 panic？** panic 是 Go 的"紧急停止"机制。当程序遇到无法继续执行的严重错误（如空指针、数组越界）时，会触发 panic，立即停止当前函数，并开始展开调用栈，执行所有 defer。
+>
+> **什么是 recover？** recover 是 panic 的"刹车"。它只能在 defer 中使用，用于捕获 panic，阻止程序崩溃。recover 让 panic 变成可控的错误，类似于其他语言的 try-catch，但更受限。
+>
+> **初学者提示：** panic/recover 不是常规的错误处理方式！Go 的哲学是"错误是值"，应该用 error 处理可预见的错误。panic 只用于真正不可恢复的情况（如程序逻辑错误、初始化失败）。滥用 panic 会破坏代码的可预测性。
 
 ---
 

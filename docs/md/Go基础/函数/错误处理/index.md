@@ -1,6 +1,10 @@
 # 错误处理
 
 > Go语言的错误处理机制：error接口、错误创建和处理模式
+>
+> **Go 的错误处理哲学：** 与大多数语言使用异常（try-catch）不同，Go 采用显式错误返回值。函数返回结果的同时返回错误，调用者必须处理错误。这种方式虽然代码略多，但错误处理逻辑清晰可见，不会被隐藏在异常传播链中。
+>
+> **if err != nil 的智慧：** 你会发现 Go 代码里到处是 `if err != nil`。这不是啰嗦，而是 Go 的设计理念：错误应该被显式处理，而不是被忽略或隐藏。好的 Go 代码会在错误发生时立即处理，要么返回上层，要么重试，要么记录日志。错误是值，可以像其他值一样被操作和传递。
 
 ---
 
@@ -17,30 +21,44 @@
 
 ## error接口
 
+> **本节要点：** 理解 error 接口的本质——只有一个 Error() 方法的接口，任何类型只要实现这个方法就是 error。
+
 ### 接口定义
 
+> **error 是 Go 中最简单的接口之一**，只有一个方法。
+
 ```go
+// error 是一个内置接口
 type error interface {
-    Error() string
+    Error() string  // 返回错误的描述信息
 }
 ```
 
+**关键理解：**
+- error 是接口类型，可以是任何实现了 `Error() string` 方法的类型
+- nil 表示没有错误
+- 非nil error 调用 `Error()` 方法返回错误描述
+
 ### 基本使用
 
+> **Go 的错误处理模式：** 函数返回结果和错误，调用者检查错误。
+
 ```go
+// 定义返回 error 的函数
 func divide(a, b float64) (float64, error) {
     if b == 0 {
-        return 0, errors.New("division by zero")
+        return 0, errors.New("division by zero")  // 返回错误
     }
-    return a / b, nil
+    return a / b, nil  // 成功时返回结果和 nil
 }
 
+// 调用并处理错误
 result, err := divide(10, 0)
 if err != nil {
     fmt.Println("Error:", err)
-    return
+    return  // 处理错误后返回
 }
-fmt.Println("Result:", result)
+fmt.Println("Result:", result)  // 只有没有错误时才执行
 ```
 
 ### nil检查
@@ -58,23 +76,67 @@ if err != nil {
 
 ## 创建错误
 
+> **本节要点：** 掌握创建错误的三种方式：errors.New、fmt.Errorf 和自定义错误类型。
+
 ### errors.New
+
+> **最简单的创建方式：** 创建一个包含错误信息的 error。
 
 ```go
 import "errors"
 
+// 创建简单错误
 err := errors.New("something went wrong")
+fmt.Println(err)  // "something went wrong"
+
+// 常用于定义哨兵错误（Sentinel Errors）
+var (
+    ErrNotFound     = errors.New("resource not found")
+    ErrUnauthorized = errors.New("unauthorized access")
+    ErrTimeout      = errors.New("operation timed out")
+)
 ```
 
 ### fmt.Errorf
 
+> **格式化错误信息：** 类似 fmt.Sprintf，但返回 error 类型。
+
 ```go
 import "fmt"
 
-err := fmt.Errorf("failed to process %s", filename)
+// 格式化错误信息
+err := fmt.Errorf("failed to open file %s", filename)
+err := fmt.Errorf("user %d not found", userID)
+```
+
+**%w vs %v 的区别：**
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│                    %w vs %v 对比                            │
+├─────────────────────────────────────────────────────────────┤
+│                                                             │
+│   原始错误:                                                 │
+│   err := errors.New("connection refused")                  │
+│                                                             │
+│   使用 %w 包装:                                             │
+│   wrapped := fmt.Errorf("dial failed: %w", err)            │
+│   errors.Is(wrapped, err) → true  // 可以解包检查         │
+│                                                             │
+│   使用 %v 格式化:                                           │
+│   formatted := fmt.Errorf("dial failed: %v", err)          │
+│   errors.Is(formatted, err) → false  // 无法解包检查       │
+│                                                             │
+│   总结:                                                     │
+│   - %w: 包装错误，保留错误链，可用 errors.Is/As 检查       │
+│   - %v: 只格式化信息，不保留错误链                         │
+│                                                             │
+└─────────────────────────────────────────────────────────────┘
 ```
 
 ### 错误包装（Go 1.13+）
+
+> **使用 %w 包装错误**，保留错误链以便后续检查。
 
 ```go
 // %w 包装错误
@@ -103,18 +165,23 @@ if err == ErrNotFound {
 
 ## 错误处理模式
 
+> **本节要点：** 学习常见的错误处理模式，理解"快速返回"和"错误包装"原则。
+
 ### 即时返回
 
+> **最常用的模式：** 遇到错误立即返回，保持代码扁平。
+
 ```go
+// ✅ 好的模式：扁平的错误处理
 func process() error {
     data, err := loadData()
     if err != nil {
-        return err
+        return err  // 立即返回
     }
     
     result, err := parse(data)
     if err != nil {
-        return err
+        return err  // 立即返回
     }
     
     return save(result)
@@ -123,24 +190,30 @@ func process() error {
 
 ### 错误包装
 
+> **添加上下文：** 在返回错误时添加操作上下文，便于调试。
+
 ```go
 func process() error {
     data, err := loadData()
     if err != nil {
-        return fmt.Errorf("load data: %w", err)
+        return fmt.Errorf("load data: %w", err)  // 添加上下文
     }
     
     result, err := parse(data)
     if err != nil {
-        return fmt.Errorf("parse: %w", err)
+        return fmt.Errorf("parse: %w", err)     // 添加上下文
     }
     
     if err := save(result); err != nil {
-        return fmt.Errorf("save: %w", err)
+        return fmt.Errorf("save: %w", err)       // 添加上下文
     }
     
     return nil
 }
+
+// 最终错误信息可能是:
+// "save: parse: load data: open /path/file: permission denied"
+// 清晰地显示了错误发生的路径
 ```
 
 ### 错误检查
@@ -197,7 +270,7 @@ if err != nil {
 
 ## 错误包装
 
-### 包装链
+> **本节要点：** 理解错误链的概念，掌握 errors.Is 和 errors.As 的使用。
 
 ```go
 err1 := errors.New("error 1")
